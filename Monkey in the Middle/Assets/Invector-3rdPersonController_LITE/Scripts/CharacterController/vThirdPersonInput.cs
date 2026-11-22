@@ -33,6 +33,7 @@ namespace Invector.vCharacterController
         {
             InitilizeController();
             InitializeTpCamera();
+            cc.Strafe();
         }
 
         protected virtual void FixedUpdate()
