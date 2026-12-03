@@ -7,10 +7,6 @@ namespace Invector.vCharacterController
     {
         #region Variables       
 
-        [Tooltip("If this is on, pressing shift will toggle strafing, otherwise you need to hold")]
-        public bool toggleStrafe;
-
-
         // variables are off because they were for the old input system
         //[Header("Controller Input")]
         //public string horizontalInput = "Horizontal";
@@ -33,7 +29,7 @@ namespace Invector.vCharacterController
         {
             InitilizeController();
             InitializeTpCamera();
-            cc.Strafe();
+            ApplyStrafeSetting();
         }
 
         protected virtual void FixedUpdate()
@@ -52,6 +48,16 @@ namespace Invector.vCharacterController
         public virtual void OnAnimatorMove()
         {
             cc.ControlAnimatorRootMotion(); // handle root motion animations 
+        }
+
+        /// <summary>
+        /// Applies the Strafe Movement setting from the main menu
+        /// </summary>
+        public void ApplyStrafeSetting()
+        {
+            if (cc == null) return;
+
+            cc.SetStrafe(GameSettings.StrafeMovement);
         }
 
         #region Basic Locomotion Inputs
@@ -144,14 +150,7 @@ namespace Invector.vCharacterController
 
         protected virtual void StrafeInput()
         {
-            //if (Input.GetKeyDown(strafeInput))
-            //    cc.Strafe();
-        }
-
-        private void OnStrafe(InputValue value)
-        {
-            if (value.isPressed || !toggleStrafe)
-                cc.Strafe();
+            // Strafing is controlled by the Strafe Movement setting, not a keybind
         }
 
         protected virtual void SprintInput()

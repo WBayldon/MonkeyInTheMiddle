@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using Invector.vCharacterController;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
@@ -11,15 +11,21 @@ public class MainMenuView : MonoBehaviour
     private static bool shownThisSession;
     private const int FadeMs = 250;
     private const int SlideMs = 500;
-
     private GameStateMachine machine;
     private VisualElement docRoot, container;
-    private VisualElement leftControls, rightControls, levelSelectPanel;
-    private Button newGameButton, levelSelectButton, settingsButton, quitButton, levelSelectBackButton;
+    private VisualElement leftControls, rightControls;
+    private VisualElement levelSelectPanel, creditsPanel, settingsPanel;
+    private Button strafeToggleButton;
     private IVisualElementScheduledItem slideTick;
-    private bool closing, sliding, levelSelectOpen;
 
-    private readonly List<(Button button, System.Action handler)> levelBindings = new();
+    // sliding blocks all input while any panel is moving, so one tick is enough
+    private bool closing, sliding;
+
+    // Left slot: Level Select. Right slot: Credits OR Settings (never both)
+    private bool leftOpen;
+    private VisualElement rightOpen;
+
+    private readonly List<(Button button, System.Action handler)> bindings = new();
     [SerializeField] private bool onlyOncePerSession = true;
     [SerializeField] private string containerName = "MainMenu";
     [SerializeField] private LevelList levels;
@@ -60,17 +66,32 @@ public class MainMenuView : MonoBehaviour
         rightControls = container.Q<VisualElement>("RightControls");
         levelSelectPanel = container.Q<VisualElement>("LevelSelect");
 
-        newGameButton = leftControls.Q<Button>("NewGameButton");
-        levelSelectButton = leftControls.Q<Button>("LevelSelectButton");
-        settingsButton = rightControls.Q<Button>("SettingsButton");
-        quitButton = rightControls.Q<Button>("QuitGameButton");
-        levelSelectBackButton = levelSelectPanel.Q<Button>("BackButton");
+        // The "panel" class filter skips any non-panel element that shares these names
+        creditsPanel = container.Q<VisualElement>("Credits", "panel");
+        settingsPanel = container.Q<VisualElement>("Settings", "panel");
 
-        newGameButton.clicked += OnNewGameClicked;
-        levelSelectButton.clicked += OnLevelSelectClicked;
-        settingsButton.clicked += OnSettingsClicked;
-        quitButton.clicked += OnQuitClicked;
-        levelSelectBackButton.clicked += OnLevelSelectBackClicked;
+        if (leftControls == null || rightControls == null || levelSelectPanel == null ||
+            creditsPanel == null || settingsPanel == null)
+        {
+            Debug.LogError("MainMenu UXML is missing LeftControls, RightControls, LevelSelect, Credits or Settings.", this);
+            enabled = false;
+            return;
+        }
+
+        Bind(leftControls.Q<Button>("NewGameButton"), OnNewGameClicked);
+        Bind(leftControls.Q<Button>("LevelSelectButton"), OnLevelSelectClicked);
+        Bind(rightControls.Q<Button>("CreditsButton"), () => OnRightPanelClicked(creditsPanel));
+        Bind(rightControls.Q<Button>("SettingsButton"), () => OnRightPanelClicked(settingsPanel));
+        Bind(rightControls.Q<Button>("QuitGameButton"), OnQuitClicked);
+
+        Bind(levelSelectPanel.Q<Button>("BackButton"), OnLevelSelectBackClicked);
+        Bind(creditsPanel.Q<Button>("BackButton"), () => OnRightBackClicked(creditsPanel));
+        Bind(settingsPanel.Q<Button>("BackButton"), () => OnRightBackClicked(settingsPanel));
+
+        // Strafe Movement toggle (On = always strafe, Off = never strafe)
+        strafeToggleButton = settingsPanel.Q<VisualElement>("StrafeMoveSetting")?.Q<Button>("SettingToggleButton");
+        Bind(strafeToggleButton, OnStrafeToggleClicked);
+        RefreshStrafeButton();
 
         for (int i = 0; ; i++)
         {
@@ -86,9 +107,7 @@ public class MainMenuView : MonoBehaviour
                 continue;
             }
 
-            System.Action handler = () => { if (!sliding && !closing) SceneManager.LoadScene(scene); };
-            button.clicked += handler;
-            levelBindings.Add((button, handler));
+            Bind(button, () => { if (!sliding && !closing) SceneManager.LoadScene(scene); });
         }
 
         container.style.transitionProperty = new List<StylePropertyName> { "opacity" };
@@ -108,18 +127,21 @@ public class MainMenuView : MonoBehaviour
     {
         slideTick?.Pause();
 
-        foreach (var (button, handler) in levelBindings)
+        foreach (var (button, handler) in bindings)
             button.clicked -= handler;
-        levelBindings.Clear();
+        bindings.Clear();
+    }
 
-        if (newGameButton != null)
+    private void Bind(Button button, System.Action handler)
+    {
+        if (button == null)
         {
-            newGameButton.clicked -= OnNewGameClicked;
-            levelSelectButton.clicked -= OnLevelSelectClicked;
-            settingsButton.clicked -= OnSettingsClicked;
-            quitButton.clicked -= OnQuitClicked;
-            levelSelectBackButton.clicked -= OnLevelSelectBackClicked;
+            Debug.LogWarning("MainMenuView: a button the script looks for was not found in the UXML.", this);
+            return;
         }
+
+        button.clicked += handler;
+        bindings.Add((button, handler));
     }
 
     /// <summary>
@@ -131,36 +153,73 @@ public class MainMenuView : MonoBehaviour
 
         closing = false;
         sliding = false;
-        levelSelectOpen = false;
+        leftOpen = false;
+        rightOpen = null;
 
-        levelSelectPanel.style.display = DisplayStyle.None;
-        levelSelectPanel.style.translate = StyleKeyword.Null;
-        levelSelectPanel.RemoveFromClassList("driven");
+        ResetPanel(levelSelectPanel);
+        ResetPanel(creditsPanel);
+        ResetPanel(settingsPanel);
         container.RemoveFromClassList("locked");
         leftControls.RemoveFromClassList("locked");
+        rightControls.RemoveFromClassList("locked");
 
         container.style.opacity = 1f;
         docRoot.style.display = DisplayStyle.Flex;
         machine.SetState(GameState.MainMenu);
     }
 
+    private static void ResetPanel(VisualElement panel)
+    {
+        panel.style.display = DisplayStyle.None;
+        panel.style.translate = StyleKeyword.Null;
+        panel.RemoveFromClassList("driven");
+    }
+
     // Buttons
     private void OnNewGameClicked()
     {
+        if (closing || sliding || leftOpen) return;
+
 #if UNITY_EDITOR
         CloseMenu();
 #else
-        if (!closing && !sliding && !levelSelectOpen) 
-            SceneManager.LoadScene(levels.GetFirst());
+        SceneManager.LoadScene(levels.GetFirst());
 #endif
     }
+
     private void OnLevelSelectClicked()
     {
-        if (closing || sliding || levelSelectOpen) return;
-        SlideLevelSelectIn();
+        if (closing || sliding || leftOpen) return;
+
+        leftOpen = true;
+        SlideIn(levelSelectPanel, leftControls);
     }
 
-    private void OnSettingsClicked() { if (!closing && !sliding) { } }
+    // Shared by Credits and Settings: only one can occupy the right slot
+    private void OnRightPanelClicked(VisualElement panel)
+    {
+        if (closing || sliding || rightOpen != null) return;
+
+        rightOpen = panel;
+        SlideIn(panel, rightControls);
+    }
+
+    private void OnStrafeToggleClicked()
+    {
+        if (closing) return;
+
+        GameSettings.StrafeMovement = !GameSettings.StrafeMovement;
+        RefreshStrafeButton();
+
+        var player = FindFirstObjectByType<vThirdPersonInput>();
+        if (player != null) player.ApplyStrafeSetting();
+    }
+
+    private void RefreshStrafeButton()
+    {
+        if (strafeToggleButton != null)
+            strafeToggleButton.text = GameSettings.StrafeMovement ? "On" : "Off";
+    }
 
     private void OnQuitClicked()
     {
@@ -175,8 +234,16 @@ public class MainMenuView : MonoBehaviour
 
     private void OnLevelSelectBackClicked()
     {
-        if (closing || sliding || !levelSelectOpen) return;
-        SlideLevelSelectOut();
+        if (closing || sliding || !leftOpen) return;
+
+        SlideOut(levelSelectPanel, leftControls, () => leftOpen = false);
+    }
+
+    private void OnRightBackClicked(VisualElement panel)
+    {
+        if (closing || sliding || rightOpen != panel) return;
+
+        SlideOut(panel, rightControls, () => rightOpen = null);
     }
 
     private void CloseMenu()
@@ -188,63 +255,66 @@ public class MainMenuView : MonoBehaviour
         {
             docRoot.style.display = DisplayStyle.None;
             closing = false;
+
+            // The player already exists in this scene, so apply the settings directly
+            var player = FindFirstObjectByType<vThirdPersonInput>();
+            if (player != null) player.ApplyStrafeSetting();
+
             machine.SetState(GameState.Playing);
         }).ExecuteLater(FadeMs);
     }
 
-    private void SlideLevelSelectIn()
+    private void SlideIn(VisualElement panel, VisualElement lockedControls)
     {
         sliding = true;
-        levelSelectOpen = true;
-        leftControls.AddToClassList("locked");
+
+        lockedControls.AddToClassList("locked");
         container.AddToClassList("locked");
-        levelSelectPanel.AddToClassList("driven");
-        levelSelectPanel.style.translate = new Translate(new Length(0), Length.Percent(100));
-        levelSelectPanel.style.display = DisplayStyle.Flex;
+        panel.AddToClassList("driven");
+        panel.style.translate = new Translate(new Length(0), Length.Percent(100));
+        panel.style.display = DisplayStyle.Flex;
 
         float startTime = Time.unscaledTime;
 
-        slideTick = levelSelectPanel.schedule.Execute(() =>
+        slideTick = panel.schedule.Execute(() =>
         {
             float t = Mathf.Clamp01((Time.unscaledTime - startTime) * 1000f / SlideMs);
             float e = 1f - Mathf.Pow(1f - t, 3f);   // ease out
 
-            levelSelectPanel.style.translate = new Translate(new Length(0), Length.Percent(100f * (1f - e)));
+            panel.style.translate = new Translate(new Length(0), Length.Percent(100f * (1f - e)));
 
             if (t < 1f) return;
 
             slideTick.Pause();
-            levelSelectPanel.style.translate = StyleKeyword.Null;
-            levelSelectPanel.RemoveFromClassList("driven");
+            panel.style.translate = StyleKeyword.Null;
+            panel.RemoveFromClassList("driven");
             container.RemoveFromClassList("locked");
             sliding = false;
         }).Every(10);
     }
 
-    private void SlideLevelSelectOut()
+    private void SlideOut(VisualElement panel, VisualElement lockedControls, System.Action onDone)
     {
         sliding = true;
         container.AddToClassList("locked");
-        levelSelectPanel.AddToClassList("driven");
+        panel.AddToClassList("driven");
 
         float startTime = Time.unscaledTime;
 
-        slideTick = levelSelectPanel.schedule.Execute(() =>
+        slideTick = panel.schedule.Execute(() =>
         {
             float t = Mathf.Clamp01((Time.unscaledTime - startTime) * 1000f / SlideMs);
             float e = t * t;   // ease in
 
-            levelSelectPanel.style.translate = new Translate(new Length(0), Length.Percent(100f * e));
+            panel.style.translate = new Translate(new Length(0), Length.Percent(100f * e));
 
             if (t < 1f) return;
 
             slideTick.Pause();
-            levelSelectPanel.style.display = DisplayStyle.None;
-            levelSelectPanel.style.translate = StyleKeyword.Null;
-            levelSelectPanel.RemoveFromClassList("driven");
-            leftControls.RemoveFromClassList("locked");
+            ResetPanel(panel);
+            lockedControls.RemoveFromClassList("locked");
             container.RemoveFromClassList("locked");
-            levelSelectOpen = false;
+            onDone?.Invoke();
             sliding = false;
         }).Every(10);
     }

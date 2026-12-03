@@ -112,6 +112,14 @@ namespace Invector.vCharacterController
             isStrafing = !isStrafing;
         }
 
+        /// <summary>
+        /// Sets strafing directly (used by the Strafe Movement setting)
+        /// </summary>
+        public virtual void SetStrafe(bool value)
+        {
+            isStrafing = value;
+        }
+
         public virtual void Jump()
         {
             if (PickUp.heldItem != null && PickUp.heldItem.disableJumpingWhenHeld)
