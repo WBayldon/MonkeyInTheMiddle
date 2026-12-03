@@ -106,6 +106,13 @@ namespace Invector.vCharacterController
 
         #endregion
 
+        /// <summary>
+        /// Temporarily disable part of the code in MoveCharacter() to solve an issue with angled trampoline bounces.
+        /// Changed in TrampolineScript
+        /// </summary>
+        [HideInInspector]
+        public static int trampolineBounce;
+
         public void Init()
         {
             animator = GetComponent<Animator>();
@@ -217,7 +224,17 @@ namespace Invector.vCharacterController
 
             useVerticalVelocity = true;
             if (useVerticalVelocity) targetVelocity.y = _rigidbody.linearVelocity.y;
-            _rigidbody.linearVelocity = targetVelocity;
+
+            // this section stops angled trampoline bounces from working sometimes, temporarily disabling it
+            // after a bounce fixes it. Currently it gets disabled for 3 calls after a bounce.
+            if (trampolineBounce < 0)
+            { 
+                _rigidbody.linearVelocity = targetVelocity;
+            }
+            else
+            {
+                trampolineBounce--;
+            }
         }
 
         public virtual void CheckSlopeLimit()
