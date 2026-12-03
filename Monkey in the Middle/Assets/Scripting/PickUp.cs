@@ -55,10 +55,15 @@ public class PickUp : MonoBehaviour
             {
                 col = hitColliders[i];
 
+                //Debug.Log("hit collider: " + col.name);
+
                 Vector3 playerCenter = transform.position + Vector3.up / 2;
-                Vector3 direction = col.transform.position - playerCenter;
+                Vector3 targetPos = col.transform.position;
+                targetPos.y = playerCenter.y;   // do a horizontal raycast
+                Vector3 direction = targetPos - playerCenter;
                 if (!Physics.Raycast(playerCenter, direction, direction.magnitude + 0.01f, grabBlockingLayers))
                 {
+                    //Debug.Log("Valid collider grabbed");
                     validCollider = true;
                     break;
                 }
