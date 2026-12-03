@@ -99,6 +99,7 @@ public class PickUp : MonoBehaviour
             float lowestDif = col.transform.position.y - lowestPoint;
 
             Vector3 objectOffset = col.transform.position - col.bounds.center;
+            objectOffset.y = 0;
 
             if (heldItem != null) // + Vector3.up since the capsule is offset from the player object
             {
