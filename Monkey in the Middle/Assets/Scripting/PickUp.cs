@@ -7,9 +7,11 @@ public class PickUp : MonoBehaviour
     [Tooltip("This is in addition to the distance of the held item itself")]
     [SerializeField] float baseHoldDistance;
     [SerializeField] Transform holding;
-    // held item and climbing object are static so they can be read in the character controller
+
+    // these are static so they can be read in the character controller
     public static Holdable heldItem;
     public static Collider climbingCollider;
+
     public Holdable ITEM;
     private LayerMask mask;
     public LayerMask grabBlockingLayers;

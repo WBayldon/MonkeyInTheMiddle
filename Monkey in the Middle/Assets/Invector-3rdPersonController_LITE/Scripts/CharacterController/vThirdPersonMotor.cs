@@ -202,6 +202,13 @@ namespace Invector.vCharacterController
                 if (useVerticalVelocity) targetVelocity.y = _rigidbody.linearVelocity.y;
                 _rigidbody.linearVelocity = targetVelocity;
 
+                // stop climbing once player reaches the top
+                if (transform.position.y > PickUp.climbingCollider.bounds.max.y)
+                {
+                    PickUp.climbingCollider = null;
+                    _rigidbody.useGravity = true;
+                }
+
                 return;
             }
 
