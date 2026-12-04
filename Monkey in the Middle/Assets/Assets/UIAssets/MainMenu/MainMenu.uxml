@@ -2,12 +2,9 @@
     <Style src="project://database/Assets/Assets/UIAssets/CoreStylesheet.uss?fileID=7433441132597879392&amp;guid=710adb9821848764f8d4efdc7e75314f&amp;type=3#CoreStylesheet"/>
     <ui:VisualElement name="Root" class="centered" style="display: flex;">
         <ui:VisualElement name="MainMenu" class="panel centered" style="padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; flex-grow: 0; width: 100%; height: 100%; border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; border-bottom-left-radius: 0; background-color: rgb(195, 195, 195); display: flex; top: 0%; left: 0%; justify-content: flex-start;">
-            <ui:Image source="project://database/Assets/Assets/UIAssets/MainMenu/MTIM.png?fileID=2800000&amp;guid=aa73d99b1d3faf647b6e3d92aa9482f9&amp;type=3#MTIM" scale-mode="ScaleToFit" name="BackgroundImg" style="align-items: center; align-self: center; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 100%; height: 100%;"/>
+            <ui:Image source="project://database/Assets/Assets/UIAssets/MainMenu/MTIM2.PNG?fileID=2800000&amp;guid=8d8cd541a5dd5b14788f764b1a860645&amp;type=3#MTIM2" scale-mode="ScaleToFit" name="BackgroundImg" style="align-items: center; align-self: center; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: auto; height: 75%; aspect-ratio: 1; border-top-width: 50px; border-right-width: 50px; border-bottom-width: 50px; border-left-width: 50px; border-left-color: rgb(183, 134, 9); border-right-color: rgb(183, 134, 9); border-top-color: rgb(183, 134, 9); border-bottom-color: rgb(183, 134, 9);"/>
             <ui:VisualElement name="BottomHolder" style="flex-grow: 1; bottom: 0%; position: absolute;">
-                <ui:Label text="Your goal is to escape the enclosure,&#10;by any means necessary" name="GoalInstructions" class="p-text" style="font-size: 25px; margin-top: 40px;"/>
-            </ui:VisualElement>
-            <ui:VisualElement name="TopHolder" style="flex-grow: 1; align-items: center;">
-                <ui:Label text="Monkey in the Middle" name="GameName" class="p-text" style="font-size: 60px; margin-bottom: 0; padding-bottom: 0;"/>
+                <ui:Label text="Your goal is to escape the enclosure,&#10;by any means necessary" name="GoalInstructions" class="p-text" style="font-size: 25px; margin-top: 40px; -unity-font-style: normal;"/>
             </ui:VisualElement>
             <ui:VisualElement name="LeftControls" class="panel" style="display: flex; top: auto; left: 0; bottom: 0; border-bottom-left-radius: 0; align-items: flex-start;">
                 <ui:Button text="New Game" name="NewGameButton" class="button p-text"/>
